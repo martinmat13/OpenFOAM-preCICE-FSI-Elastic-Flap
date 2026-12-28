@@ -43,7 +43,7 @@ were applied only once, the fluid would not respond to the flap's motion.
 | Pressure | `P` | Normal force per area | Pa = N/m² |
 | Density | `rho` | Mass per volume | kg/m³ |
 | Dynamic viscosity | `mu` | Resistance to shearing flow | Pa·s |
-| Kinematic viscosity | `nu = mu/rho` | Momentum diffusion per density | m²/s |
+| Kinematic viscosity | `nu` | Dynamic viscosity divided by density | m²/s |
 | Displacement | `d` | Change in position of solid | m |
 | Force | `F` | Push or pull | N |
 | Stress | `sigma` | Internal force per area in solid | Pa |
@@ -60,10 +60,9 @@ than one direction.
 The fluid is modeled as incompressible and Newtonian. In physical-pressure
 form, the equations are
 
-```text
-rho_f [∂u_f/∂t + (u_f · ∇)u_f] = -∇P + mu_f ∇²u_f
-∇ · u_f = 0
-```
+![Incompressible Navier–Stokes momentum and continuity equations](equations/fluid-momentum.png)
+
+![Incompressibility condition: divergence of fluid velocity is zero](equations/continuity.png)
 
 The first equation is a momentum balance: **mass times acceleration equals
 the forces that make the fluid accelerate**. It is the fluid version of
@@ -73,16 +72,15 @@ Newton's second law.
 
 | Term | Plain-language meaning | Flap example |
 |---|---|---|
-| `rho_f ∂u_f/∂t` | Acceleration at a fixed location as time passes | Flow speeds up or slows down as the flap oscillates |
-| `rho_f (u_f · ∇)u_f` | Acceleration because fluid travels into a region with a different velocity | Flow speeds up around a narrow gap beside the flap |
-| `-∇P` | Pressure pushes fluid from high pressure toward low pressure | Higher pressure on one side of the flap pushes it sideways |
-| `mu_f ∇²u_f` | Viscosity spreads momentum and resists velocity differences | Fluid next to a moving flap is dragged by the flap surface |
+| Physical process | Plain-language meaning | Flap example |
+|---|---|---|
+| Local acceleration | Flow changes with time at one location | Flow speeds up or slows down as the flap oscillates |
+| Convective acceleration | Flow enters a region where velocity differs | Flow speeds up around a narrow gap beside the flap |
+| Pressure-gradient force | Pressure pushes from high toward low pressure | Higher pressure on one side of the flap pushes it sideways |
+| Viscous momentum diffusion | Viscosity resists velocity differences | Fluid next to a moving flap is dragged by the flap surface |
 
-The second equation says
-
-```text
-∇ · u_f = 0
-```
+The continuity equation in the image states that fluid volume does not
+accumulate inside an incompressible flow.
 
 For an incompressible fluid, volume is not locally created or destroyed.
 For example, if the same amount of water enters a channel section per second
@@ -96,16 +94,12 @@ The initial `p` field in this case has OpenFOAM dimensions
 `[0 2 -2 0 0 0 0]`. This is **kinematic pressure**: physical pressure divided
 by density,
 
-```text
-p_OF = P / rho_f
-```
+![OpenFOAM kinematic pressure equals physical pressure divided by fluid density](equations/kinematic-pressure.png)
 
 Dividing the momentum equation by density gives the form used for an
 incompressible solver:
 
-```text
-∂u_f/∂t + (u_f · ∇)u_f = -∇p_OF + nu_f ∇²u_f
-```
+![Incompressible momentum equation using OpenFOAM kinematic pressure](equations/fluid-momentum-kinematic.png)
 
 This distinction matters when interpreting units. Physical pressure `P` is
 measured in Pa; OpenFOAM's kinematic `p` here has units m²/s². The pressure
@@ -114,20 +108,18 @@ that absolute pressure is zero.
 
 ### Fluid properties in the benchmark
 
-- Density: `rho_f = 1 kg/m³`
-- Kinematic viscosity: `nu_f = 1 m²/s`
-- Inlet speed: `U = 10 m/s`
+- Fluid density is 1 kg/m³.
+- Kinematic viscosity is 1 m²/s.
+- Inlet speed is 10 m/s.
 
-Dynamic viscosity follows from `mu_f = rho_f × nu_f`, so the reference values
-give `mu_f = 1 Pa·s`.
+Dynamic viscosity is density multiplied by kinematic viscosity, so the
+reference values give 1 Pa·s.
 
 The Reynolds number compares inertia with viscosity:
 
-```text
-Re = U L / nu_f
-```
+![Reynolds number definition](equations/reynolds-number.png)
 
-Using the flap length `L = 1 m` gives `Re = 10`. A small Reynolds number means
+Using the flap length of 1 m gives a Reynolds number of 10. A small Reynolds number means
 viscous effects are important compared with inertia. This is only a scale
 estimate for the benchmark, not a substitute for checking the local flow.
 
@@ -146,17 +138,12 @@ the solid develop internal stress and displacement.
 ### Stress and strain
 
 Stress is internal force divided by area. If a small block of material carries
-a force of 100 N across an area of 0.01 m², its average stress is
-`100 / 0.01 = 10,000 Pa`.
+a force of 100 N across an area of 0.01 m², its average stress is 10,000 Pa.
 
 Strain describes the relative change in length. If a 1 m line stretches by
 1 mm, its axial strain is
 
-```text
-epsilon = change in length / original length
-        = 0.001 m / 1 m
-        = 0.001 (dimensionless)
-```
+![Axial strain equals change in length divided by original length](equations/axial-strain.png)
 
 Strain has no units because it is a length divided by a length.
 
@@ -164,56 +151,47 @@ Strain has no units because it is a length divided by a length.
 
 For a small, one-dimensional stretch, Hooke's law is
 
-```text
-sigma = E × epsilon
-```
+![Hooke's law: stress equals Young's modulus times strain](equations/hookes-law.png)
 
 It says that a stiffer material develops more stress for the same strain.
 Equivalently, for the same load, a stiffer material generally deforms less.
-For example, if `E = 4,000,000 Pa` and a uniaxial stress is
-`40,000 Pa`, this simple formula gives `epsilon = 0.01` (1%). This is an
+For example, with Young's modulus 4,000,000 Pa and a uniaxial stress of
+40,000 Pa, this simple formula gives 1% strain. This is an
 illustrative calculation, not a measured stress or strain from the simulation.
 
 For a three-dimensional isotropic material, the linear relation is
 
-```text
-sigma = lambda × trace(epsilon) × I + 2 G × epsilon
-```
+![Three-dimensional isotropic linear-elastic stress-strain relation](equations/linear-elasticity.png)
 
 where
 
-```text
-G      = E / [2 × (1 + nu_s)]
-lambda = E × nu_s / [(1 + nu_s) × (1 - 2 × nu_s)]
-```
+![Definitions of shear modulus G and Lamé constant lambda](equations/lame-constants.png)
 
 Here:
 
-- `G` is the shear modulus: resistance to shape change, such as turning a
+- G is the shear modulus: resistance to shape change, such as turning a
   square into a parallelogram;
-- `lambda` is a Lamé elastic constant used in the three-dimensional
+- Lambda is a Lamé elastic constant used in the three-dimensional
   constitutive law;
-- `I` is the identity tensor;
-- `trace(epsilon)` is the sum of the three normal strains.
+- The identity tensor leaves a vector unchanged when multiplied by it.
+- The trace of the strain tensor is the sum of its three normal strains.
 
 The strain tensor for small deformation is
 
-```text
-epsilon = 1/2 × [∇d + (∇d)ᵀ]
-```
+![Small-strain tensor as the symmetric part of the displacement gradient](equations/small-strain.png)
 
-The gradient `∇d` measures how displacement changes from one
+The displacement gradient measures how displacement changes from one
 point to its neighbor. The symmetric part measures stretching and shear,
 without counting a pure rigid-body rotation as a strain.
 
 ### Young's modulus and Poisson ratio
 
-- Young's modulus `E = 4,000,000 Pa` sets the flap stiffness.
-- Poisson ratio `nu_s = 0.3` describes sideways contraction when the material
+- Young's modulus is 4,000,000 Pa and sets the flap stiffness.
+- Poisson ratio is 0.3 and describes sideways contraction when the material
   is stretched lengthwise.
 
 For example, under a simple uniaxial tensile strain of 0.01, a free material
-with `nu_s = 0.3` has a transverse strain of approximately `-0.003`. The minus
+with Poisson ratio 0.3 has a transverse strain of approximately -0.003. The minus
 sign means it gets narrower while getting longer. In a flap, this lateral
 response influences how the three-dimensional solid deforms.
 
@@ -221,35 +199,31 @@ response influences how the three-dimensional solid deforms.
 
 A useful whole-structure analogy is a mass attached to a spring:
 
-```text
-M_s × d_ddot + C_s × d_dot + K_s × d = f_Γ
-```
+![Mass, damping, and stiffness balance the applied structural force](equations/structural-dynamics.png)
 
-Here `d_dot` means the first time derivative of displacement (velocity), and
-`d_ddot` means its second time derivative (acceleration).
+Here the single-dotted displacement means velocity, and the double-dotted
+displacement means acceleration.
 
 | Symbol | Meaning | Everyday analogy |
 |---|---|---|
-| `M_s × d_ddot` | Inertia force | A heavier object is harder to accelerate |
-| `C_s × d_dot` | Damping force | A shock absorber removes motion energy |
-| `K_s × d` | Elastic restoring force | A spring pulls back when stretched |
-| `f_Γ` | Applied fluid load | The flow pushes on the flap |
+| Mass times acceleration | Inertia force | A heavier object is harder to accelerate |
+| Damping times velocity | Damping force | A shock absorber removes motion energy |
+| Stiffness times displacement | Elastic restoring force | A spring pulls back when stretched |
+| Applied interface force | Fluid load | The flow pushes on the flap |
 
 The distributed continuum form is
 
-```text
-rho_s × d_ddot - ∇ · sigma = rho_s × b_s
-```
+![Structural continuum momentum balance](equations/structural-continuum.png)
 
-where `rho_s` is solid density and `b_s` is body force per unit
+Here solid density multiplies acceleration, and body force per unit
 mass (for example gravity). In words: local structural inertia is balanced
 by internal stress forces and body forces.
 
 The benchmark uses:
 
-- Solid density: `rho_s = 3000 kg/m³`
-- Young's modulus: `E = 4,000,000 Pa`
-- Poisson ratio: `nu_s = 0.3`
+- Solid density is 3000 kg/m³.
+- Young's modulus is 4,000,000 Pa.
+- Poisson ratio is 0.3.
 
 Density matters in this transient case because it sets how much force is
 needed to accelerate the flap. The provided deck uses a direct-dynamic step.
@@ -265,11 +239,9 @@ fluid and solid must agree on motion and force.
 
 For a no-slip moving wall,
 
-```text
-u_f = d_dot_s
-```
+![No-slip interface condition: fluid velocity equals solid surface velocity](equations/kinematic-interface.png)
 
-`d_dot_s` is the structural velocity. The equality means that
+The dotted structural displacement is the structural surface velocity. The equality means that
 fluid touching the flap moves with the flap instead of sliding through it.
 For example, if the flap surface is moving right at 0.2 m/s, the fluid
 velocity right at that surface must also be 0.2 m/s in the wall-normal/
@@ -279,12 +251,10 @@ tangential components as appropriate.
 
 The traction balance is
 
-```text
-sigma_f × n_f + sigma_s × n_s = 0
-```
+![Fluid and solid interface tractions balance](equations/traction-balance.png)
 
 Stress times a surface normal gives force per area (traction). The normals
-`n_f` and `n_s` point outward from their respective domains,
+point outward from their respective domains,
 so they point in opposite directions at a shared interface. The equation
 therefore says the fluid's push on the solid and the solid's reaction on the
 fluid are equal in size and opposite in direction.
@@ -297,21 +267,16 @@ or constrained, but the interaction force is still paired.
 
 The fluid stress tensor for a Newtonian fluid can be written
 
-```text
-sigma_f = -P × I + 2 × mu_f × D
-D       = 1/2 × [∇u_f + (∇u_f)ᵀ]
-```
+![Newtonian fluid stress tensor](equations/fluid-stress.png)
 
-- `-P × I` is the pressure contribution, which pushes normal to the
-  surface.
-- `2 × mu_f × D` is the viscous contribution, which represents shear and
-  viscous normal stresses.
+![Fluid rate-of-strain tensor](equations/rate-of-strain.png)
+
+The pressure term pushes normal to the surface. The viscous term represents
+shear and viscous normal stresses.
 
 The total force over an interface is
 
-```text
-F_(fluid to solid) = integral over interface [sigma_f × n_f × dA]
-```
+![Total force is the integral of fluid traction over the interface](equations/interface-force.png)
 
 The integral means: add up the force contributions over all small pieces of
 the flap surface. A simple analogy is adding the force from every small tile
@@ -413,11 +378,9 @@ For a coupling window, preCICE compares the interface data from successive
 iterations. A relative residual is roughly a measure of how much the value
 changed compared with its overall scale:
 
-```text
-relative residual ≈ size of (q_current - q_previous) / scale of q
-```
+![Relative coupling residual compares the latest and previous interface values](equations/coupling-residual.png)
 
-Here `q` can be force or displacement and `current` / `previous` refer to
+Here the interface value can be force or displacement and `current` / `previous` refer to
 successive coupling iterations. The configured threshold is `0.005`,
 approximately
 0.5% relative change according to the preCICE residual definition.
@@ -442,8 +405,8 @@ Important settings in this case:
 - time-window size: 0.01 s;
 - maximum time: 5 s;
 - maximum coupling iterations per window: 50;
-- force relative convergence limit: `0.005`;
-- displacement relative convergence limit: `0.005`;
+- force relative convergence limit: 0.005;
+- displacement relative convergence limit: 0.005;
 - IQN-ILS initial relaxation: 0.5;
 - stored/reused time windows: 15.
 
@@ -475,11 +438,10 @@ cells so that they continue to fit around the moving boundary.
 The case uses a Laplacian mesh-motion equation, conceptually similar to
 stretching a net:
 
-```text
-∇ · (gamma × ∇d_m) = 0
-```
+![Laplacian mesh-motion equation](equations/mesh-motion.png)
 
-Here `d_m` is the mesh displacement and `gamma` controls how motion
+Here mesh displacement is the change in fluid-grid point positions, and the
+diffusivity controls how motion
 spreads through the mesh. The flap boundary motion is imposed, and the
 surrounding mesh deforms smoothly to accommodate it.
 
@@ -494,14 +456,10 @@ moves fluid cells.
 
 ## 13. Time step and time window
 
-The configured step is `delta_t = 0.01 s`. The simulation runs to 5 s, which
+The configured step is 0.01 s. The simulation runs to 5 s, which
 gives 500 nominal time advances:
 
-```text
-number of advances = total time / time step
-                   = 5 s / 0.01 s
-                   = 500
-```
+![Number of time advances for a five-second run with 0.01-second steps](equations/time-steps.png)
 
 The **time step** is the interval a solver advances. The **coupling time
 window** is the interval over which participants exchange data and iterate.
@@ -509,7 +467,7 @@ This tutorial uses the same value, 0.01 s, for both.
 
 OpenFOAM writes fields every 0.1 s, so not every internal time step is saved
 as a complete fluid field. preCICE's flap-tip watchpoint records 501 values
-from `t = 0` through `t = 5 s`, including the initial value.
+from time zero through time 5 s, including the initial value.
 
 A smaller time step can better resolve fast motion but costs more. A larger
 time step is cheaper but can miss rapid changes or destabilize the coupling.
