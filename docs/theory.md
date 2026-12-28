@@ -1,173 +1,581 @@
-# Theory of the Perpendicular-Flap FSI Problem
+# FSI Theory: A Beginner-Friendly Guide to the Perpendicular Flap
 
-## 1. Physical problem
+This guide explains the physics behind the OpenFOAM–preCICE–CalculiX example
+without assuming that the reader already knows multiphysics coupling. Each
+equation is followed by what it means, why it is used, and how it relates to
+this case.
 
-A viscous incompressible fluid enters a rectangular channel from the left at
-10 m/s. An elastic cantilever flap rises from the bottom wall near the channel
-center. The fluid pressure and viscous traction deform the flap. The structural
-deformation changes the fluid boundary and therefore changes the subsequent
-fluid loading.
+> **Benchmark, not a ship model.** The channel and material values come from a
+> teaching benchmark. They are useful for learning the coupling workflow, but
+> they do not represent seawater flowing past a real ship.
 
-This is a two-way, partitioned FSI problem:
+## 1. What is happening in this problem?
 
-1. OpenFOAM calculates fluid velocity and pressure.
-2. The OpenFOAM adapter writes interface force to preCICE.
-3. preCICE maps force onto the CalculiX interface.
-4. CalculiX calculates structural displacement.
-5. preCICE maps displacement onto the fluid interface.
-6. OpenFOAM moves its mesh and advances the fluid solution.
+Imagine a flexible ruler fixed upright to the floor of a channel. Water flows
+past it. The flow pushes on the ruler, the ruler bends, and the changed shape
+then changes the path of the water.
 
-## 2. Incompressible fluid equations
+That feedback loop is **fluid–structure interaction (FSI)**:
 
-For the fluid domain $\Omega_f(t)$, the incompressible Navier-Stokes equations
-are
+1. The fluid applies pressure and shear force to the flap.
+2. The flap moves in response to that load.
+3. The moving flap changes the fluid boundary.
+4. The changed flow creates a new load on the flap.
 
-$$
-\rho_f\left(
-\frac{\partial \mathbf{u}_f}{\partial t}
-+\mathbf{u}_f\cdot\nabla\mathbf{u}_f
-\right)
-=-\nabla p+\mu_f\nabla^2\mathbf{u}_f,
-$$
+In this project:
 
-$$
-\nabla\cdot\mathbf{u}_f=0.
-$$
+- **OpenFOAM** calculates the moving fluid and its pressure.
+- **CalculiX** calculates the flap's deformation and stress.
+- **preCICE** passes forces and displacement between the two solvers and
+  coordinates their time steps.
+
+Neither solver alone can represent the complete feedback loop. If the flap
+were kept fixed, the flow would not respond to its bending. If the fluid force
+were applied only once, the fluid would not respond to the flap's motion.
+
+## 2. Important quantities and units
+
+| Quantity | Symbol | Meaning | SI unit |
+|---|---|---|---|
+| Position | `x` | Where a point is | m |
+| Time | `t` | Physical time | s |
+| Fluid velocity | `u_f` | Speed and direction of fluid | m/s |
+| Pressure | `P` | Normal force per area | Pa = N/m² |
+| Density | `rho` | Mass per volume | kg/m³ |
+| Dynamic viscosity | `mu` | Resistance to shearing flow | Pa·s |
+| Kinematic viscosity | `nu = mu/rho` | Momentum diffusion per density | m²/s |
+| Displacement | `d` | Change in position of solid | m |
+| Force | `F` | Push or pull | N |
+| Stress | `sigma` | Internal force per area in solid | Pa |
+| Strain | `epsilon` | Relative deformation | dimensionless |
+| Young's modulus | `E` | Material stiffness in extension | Pa |
+| Poisson ratio | `nu_s` | Sideways response to stretching | dimensionless |
+
+Symbols with an arrow or multiple components, such as `u` and `F`, are
+vectors: they have direction as well as size. Stress has components in more
+than one direction.
+
+## 3. Fluid motion: the Navier–Stokes equations
+
+The fluid is modeled as incompressible and Newtonian. In physical-pressure
+form, the equations are
+
+```text
+rho_f [∂u_f/∂t + (u_f · ∇)u_f] = -∇P + mu_f ∇²u_f
+∇ · u_f = 0
+```
+
+The first equation is a momentum balance: **mass times acceleration equals
+the forces that make the fluid accelerate**. It is the fluid version of
+Newton's second law.
+
+### What each term does
+
+| Term | Plain-language meaning | Flap example |
+|---|---|---|
+| `rho_f ∂u_f/∂t` | Acceleration at a fixed location as time passes | Flow speeds up or slows down as the flap oscillates |
+| `rho_f (u_f · ∇)u_f` | Acceleration because fluid travels into a region with a different velocity | Flow speeds up around a narrow gap beside the flap |
+| `-∇P` | Pressure pushes fluid from high pressure toward low pressure | Higher pressure on one side of the flap pushes it sideways |
+| `mu_f ∇²u_f` | Viscosity spreads momentum and resists velocity differences | Fluid next to a moving flap is dragged by the flap surface |
+
+The second equation says
+
+```text
+∇ · u_f = 0
+```
+
+For an incompressible fluid, volume is not locally created or destroyed.
+For example, if the same amount of water enters a channel section per second
+as leaves it, the flow cannot simply pile up in the middle. If the flap
+reduces the open passage, the fluid has to adjust its velocity and pressure
+around it.
+
+### Pressure used by this OpenFOAM case
+
+The initial `p` field in this case has OpenFOAM dimensions
+`[0 2 -2 0 0 0 0]`. This is **kinematic pressure**: physical pressure divided
+by density,
+
+```text
+p_OF = P / rho_f
+```
+
+Dividing the momentum equation by density gives the form used for an
+incompressible solver:
+
+```text
+∂u_f/∂t + (u_f · ∇)u_f = -∇p_OF + nu_f ∇²u_f
+```
+
+This distinction matters when interpreting units. Physical pressure `P` is
+measured in Pa; OpenFOAM's kinematic `p` here has units m²/s². The pressure
+boundary value zero at the outlet is a reference (gauge) value, not a claim
+that absolute pressure is zero.
+
+### Fluid properties in the benchmark
+
+- Density: `rho_f = 1 kg/m³`
+- Kinematic viscosity: `nu_f = 1 m²/s`
+- Inlet speed: `U = 10 m/s`
+
+Dynamic viscosity follows from `mu_f = rho_f × nu_f`, so the reference values
+give `mu_f = 1 Pa·s`.
+
+The Reynolds number compares inertia with viscosity:
+
+```text
+Re = U L / nu_f
+```
+
+Using the flap length `L = 1 m` gives `Re = 10`. A small Reynolds number means
+viscous effects are important compared with inertia. This is only a scale
+estimate for the benchmark, not a substitute for checking the local flow.
+
+### Why `pimpleFoam`?
+
+`pimpleFoam` is an unsteady incompressible OpenFOAM solver. It calculates
+velocity and pressure in successive corrections so that both momentum balance
+and incompressibility are satisfied. It is appropriate here because the flap
+moves in time and the fluid density is treated as constant.
+
+## 4. Solid motion: stress, strain, and elasticity
+
+The flap is fixed at its base and free to bend elsewhere. Fluid loading makes
+the solid develop internal stress and displacement.
+
+### Stress and strain
+
+Stress is internal force divided by area. If a small block of material carries
+a force of 100 N across an area of 0.01 m², its average stress is
+`100 / 0.01 = 10,000 Pa`.
+
+Strain describes the relative change in length. If a 1 m line stretches by
+1 mm, its axial strain is
+
+```text
+epsilon = change in length / original length
+        = 0.001 m / 1 m
+        = 0.001 (dimensionless)
+```
+
+Strain has no units because it is a length divided by a length.
+
+### Linear elasticity
+
+For a small, one-dimensional stretch, Hooke's law is
+
+```text
+sigma = E × epsilon
+```
+
+It says that a stiffer material develops more stress for the same strain.
+Equivalently, for the same load, a stiffer material generally deforms less.
+For example, if `E = 4,000,000 Pa` and a uniaxial stress is
+`40,000 Pa`, this simple formula gives `epsilon = 0.01` (1%). This is an
+illustrative calculation, not a measured stress or strain from the simulation.
+
+For a three-dimensional isotropic material, the linear relation is
+
+```text
+sigma = lambda × trace(epsilon) × I + 2 G × epsilon
+```
+
+where
+
+```text
+G      = E / [2 × (1 + nu_s)]
+lambda = E × nu_s / [(1 + nu_s) × (1 - 2 × nu_s)]
+```
 
 Here:
 
-| Symbol | Definition | Units |
+- `G` is the shear modulus: resistance to shape change, such as turning a
+  square into a parallelogram;
+- `lambda` is a Lamé elastic constant used in the three-dimensional
+  constitutive law;
+- `I` is the identity tensor;
+- `trace(epsilon)` is the sum of the three normal strains.
+
+The strain tensor for small deformation is
+
+```text
+epsilon = 1/2 × [∇d + (∇d)ᵀ]
+```
+
+The gradient `∇d` measures how displacement changes from one
+point to its neighbor. The symmetric part measures stretching and shear,
+without counting a pure rigid-body rotation as a strain.
+
+### Young's modulus and Poisson ratio
+
+- Young's modulus `E = 4,000,000 Pa` sets the flap stiffness.
+- Poisson ratio `nu_s = 0.3` describes sideways contraction when the material
+  is stretched lengthwise.
+
+For example, under a simple uniaxial tensile strain of 0.01, a free material
+with `nu_s = 0.3` has a transverse strain of approximately `-0.003`. The minus
+sign means it gets narrower while getting longer. In a flap, this lateral
+response influences how the three-dimensional solid deforms.
+
+### Structural dynamics
+
+A useful whole-structure analogy is a mass attached to a spring:
+
+```text
+M_s × d_ddot + C_s × d_dot + K_s × d = f_Γ
+```
+
+Here `d_dot` means the first time derivative of displacement (velocity), and
+`d_ddot` means its second time derivative (acceleration).
+
+| Symbol | Meaning | Everyday analogy |
 |---|---|---|
-| $\mathbf{u}_f$ | Fluid velocity | m/s |
-| $p$ | Kinematic or gauge pressure as solved by OpenFOAM | m²/s² |
-| $\rho_f$ | Fluid density | kg/m³ |
-| $\mu_f$ | Dynamic viscosity | Pa·s |
-| $\nu_f=\mu_f/\rho_f$ | Kinematic viscosity | m²/s |
+| `M_s × d_ddot` | Inertia force | A heavier object is harder to accelerate |
+| `C_s × d_dot` | Damping force | A shock absorber removes motion energy |
+| `K_s × d` | Elastic restoring force | A spring pulls back when stretched |
+| `f_Γ` | Applied fluid load | The flow pushes on the flap |
 
-The reference value is $\nu_f=1$ m²/s and $\rho_f=1$ kg/m³. The physical
-Reynolds number based on a unit flap length is approximately
-$Re=\rho_f U L/\mu_f=UL/\nu_f=10$. This is only a scaling estimate for the
-idealized benchmark.
+The distributed continuum form is
 
-OpenFOAM solves the incompressible equations with `pimpleFoam`, an unsteady
-PIMPLE pressure-velocity solver. `PIMPLE` combines outer PISO corrections and
-implicit SIMPLE-type pressure correction.
+```text
+rho_s × d_ddot - ∇ · sigma = rho_s × b_s
+```
 
-## 3. Structural equations
+where `rho_s` is solid density and `b_s` is body force per unit
+mass (for example gravity). In words: local structural inertia is balanced
+by internal stress forces and body forces.
 
-The CalculiX direct-dynamic problem uses linear structural dynamics:
+The benchmark uses:
 
-$$
-\mathbf{M}_s\ddot{\mathbf{d}}
-+\mathbf{C}_s\dot{\mathbf{d}}
-+\mathbf{K}_s\mathbf{d}
-=\mathbf{f}_{\Gamma}.
-$$
+- Solid density: `rho_s = 3000 kg/m³`
+- Young's modulus: `E = 4,000,000 Pa`
+- Poisson ratio: `nu_s = 0.3`
 
-For the material continuum,
+Density matters in this transient case because it sets how much force is
+needed to accelerate the flap. The provided deck uses a direct-dynamic step.
+It does not specify a separate material damping model; do not assume that
+real structural damping has been characterized.
 
-$$
-\rho_s\ddot{\mathbf{d}}-\nabla\cdot\boldsymbol{\sigma}
-=\rho_s\mathbf{b}_s.
-$$
+## 5. What must match at the fluid-solid surface?
 
-For isotropic linear elasticity,
+The shared boundary is called the **FSI interface**. At the interface, the
+fluid and solid must agree on motion and force.
 
-$$
-\boldsymbol{\sigma}
-=\lambda\,\mathrm{tr}(\boldsymbol{\epsilon})\mathbf{I}
-+2G\boldsymbol{\epsilon},
-$$
+### Kinematic condition: the wall follows the structure
 
-$$
-\boldsymbol{\epsilon}
-=\frac12\left(\nabla\mathbf{d}
-+(\nabla\mathbf{d})^T\right),
-$$
+For a no-slip moving wall,
 
-with
+```text
+u_f = d_dot_s
+```
 
-$$
-G=\frac{E}{2(1+\nu_s)},\qquad
-\lambda=\frac{E\nu_s}{(1+\nu_s)(1-2\nu_s)}.
-$$
+`d_dot_s` is the structural velocity. The equality means that
+fluid touching the flap moves with the flap instead of sliding through it.
+For example, if the flap surface is moving right at 0.2 m/s, the fluid
+velocity right at that surface must also be 0.2 m/s in the wall-normal/
+tangential components as appropriate.
 
-The benchmark uses $E=4\times10^6$ Pa, $\nu_s=0.3$, and
-$\rho_s=3000$ kg/m³.
+### Dynamic condition: action and reaction
 
-| Symbol | Meaning |
-|---|---|
-| $\mathbf{d}$ | Structural displacement |
-| $\boldsymbol{\epsilon}$ | Infinitesimal strain |
-| $\boldsymbol{\sigma}$ | Cauchy stress |
-| $E$ | Young's modulus |
-| $\nu_s$ | Poisson ratio |
-| $\rho_s$ | Structural density |
-| $\mathbf{M}_s,\mathbf{C}_s,\mathbf{K}_s$ | Mass, damping and stiffness matrices |
+The traction balance is
 
-The model is geometrically linear. The flap geometry, material, and boundary
-conditions must remain in a range where linearized structural behavior is
-adequate.
+```text
+sigma_f × n_f + sigma_s × n_s = 0
+```
 
-## 4. Coupling conditions
+Stress times a surface normal gives force per area (traction). The normals
+`n_f` and `n_s` point outward from their respective domains,
+so they point in opposite directions at a shared interface. The equation
+therefore says the fluid's push on the solid and the solid's reaction on the
+fluid are equal in size and opposite in direction.
 
-On the common interface $\Gamma$:
+In everyday terms, pushing a book across a table pushes the table back by the
+same force. The table's motion may be negligible because it is much heavier
+or constrained, but the interaction force is still paired.
 
-**Kinematic condition**
+## 6. How fluid force is calculated
 
-$$
-\mathbf{u}_f=\dot{\mathbf{d}}_s.
-$$
+The fluid stress tensor for a Newtonian fluid can be written
 
-**Dynamic condition**
+```text
+sigma_f = -P × I + 2 × mu_f × D
+D       = 1/2 × [∇u_f + (∇u_f)ᵀ]
+```
 
-$$
-\boldsymbol{\sigma}_f\mathbf{n}_f
-+\boldsymbol{\sigma}_s\mathbf{n}_s=0.
-$$
+- `-P × I` is the pressure contribution, which pushes normal to the
+  surface.
+- `2 × mu_f × D` is the viscous contribution, which represents shear and
+  viscous normal stresses.
 
-The first condition requires fluid velocity to follow the moving boundary.
-The second transfers equal and opposite traction. In the numerical benchmark,
-OpenFOAM writes force and reads displacement while CalculiX does the inverse.
+The total force over an interface is
 
-## 5. Data transfer
+```text
+F_(fluid to solid) = integral over interface [sigma_f × n_f × dA]
+```
 
-The hydrodynamic force is the integral of surface traction:
+The integral means: add up the force contributions over all small pieces of
+the flap surface. A simple analogy is adding the force from every small tile
+of pressure on a wall to get the total push on the wall.
 
-$$
-\mathbf{F}_{f\rightarrow s}
-=\int_{\Gamma}\boldsymbol{\sigma}_f\mathbf{n}_f\,dA.
-$$
+The OpenFOAM adapter evaluates the coupling `Force` data at interface face
+centers. This is why the fluid interface location is configured as
+`faceCenters`.
 
-For force, the fluid-to-solid mapping is conservative. This is appropriate
-because nodal loads must retain the total transferred force. For displacement,
-the solid-to-fluid mapping is consistent, which preserves the displacement
-field locally.
+## 7. Why preCICE transfers data
 
-The mesh mapping uses radial basis functions with the compact polynomial C6
-basis function and support radius 1.0.
+The fluid and solid meshes are different:
 
-## 6. Implicit partitioned coupling
+- OpenFOAM has faces on its `flap` patch.
+- CalculiX has nodes in its structural surface set.
 
-One time window is sub-iterated until the relative displacement and force
-residuals fall below $5\times10^{-3}$ or the iteration limit is reached.
+The interface meshes therefore do not have matching points. preCICE uses
+mapping to transfer values between these two different representations.
 
-The coupling scheme is:
+### Force mapping: conservative
 
-- parallel implicit;
-- time window $0.01$ s;
-- maximum 50 iterations;
-- IQN-ILS acceleration;
-- initial relaxation $0.5$;
-- maximum 100 reused iterations;
-- 15 time windows reused;
-- QR2 filter limit $1\times10^{-2}$.
+The fluid force is mapped to the solid mesh using a conservative mapping.
+“Conservative” here means that the total force should be preserved by the
+transfer, within mapping accuracy.
 
-IQN-ILS accelerates convergence of the partitioned force/displacement fixed-point
-iteration. It does not alter the continuum equations.
+Example: if the fluid applies a total 10 N to a flap, spreading that force
+over more structural nodes must not accidentally turn it into 7 N or 13 N.
+The force is distributed among the nodes, but the sum should remain consistent.
 
-## 7. Mesh motion
+### Displacement mapping: consistent
 
-OpenFOAM uses `displacementLaplacian` with quadratic inverse-distance
-diffusivity based on the `flap` patch. It propagates flap displacement through
-the fluid mesh. This is a mesh-motion model, not a second structural solve.
+The solid displacement is mapped to the fluid mesh using a consistent
+mapping. If every solid interface point moves right by 1 mm, the fluid
+interface should also receive approximately 1 mm of rightward motion rather
+than a different displacement just because its mesh points are arranged
+differently.
+
+### Radial-basis-function mapping
+
+The case uses an RBF (radial basis function) mapping. Conceptually, imagine
+each known interface value influencing nearby points with a smoothly
+decreasing weight. Values from nearby points contribute more than values from
+far-away points. The C6 compact polynomial basis goes smoothly to zero beyond
+its support radius, set here to 1.0.
+
+The support radius is a mapping parameter, not a physical flap dimension.
+Changing it changes which points influence one another and should be treated
+as a numerical setting to verify.
+
+## 8. Two-way and one-way coupling
+
+### One-way coupling
+
+One-way coupling transfers information only in one direction. For example,
+calculate a fluid force once and apply it to a structure while never sending
+the structural motion back to the fluid. This can be useful when the motion
+is tiny and has negligible effect on the flow.
+
+### Two-way coupling
+
+Two-way coupling transfers both force and motion. It is needed when the
+deforming flap significantly changes the fluid passage or the pressure
+distribution. This project is two-way because displacement returns to
+OpenFOAM and affects the next fluid calculation.
+
+## 9. Explicit and implicit coupling
+
+The coupled solvers need a rule for how often they exchange information.
+
+### Explicit coupling
+
+An explicit scheme might use the force from the previous time window to
+calculate the current structural motion, then continue without repeating the
+window. This is cheaper, but the load and motion can lag one another.
+
+Analogy: steering a bicycle while looking only at where it was one second ago.
+If the feedback is weak and changes are slow, that may work. If the response is
+fast or strong, the delay can cause large errors or instability.
+
+### Implicit coupling
+
+An implicit scheme repeats the same time window:
+
+1. Guess the interface force and displacement.
+2. Solve the fluid and solid for that window.
+3. Compare the updated interface values with the guesses.
+4. Improve the guesses and repeat until they agree closely enough.
+
+This is similar to repeatedly adjusting a balance scale until both sides
+match. It costs more solver calls but generally handles stronger feedback
+better.
+
+This benchmark uses **parallel implicit coupling**. Both participants advance
+within a coupling iteration, and preCICE performs the convergence check.
+
+## 10. Coupling convergence and IQN-ILS
+
+For a coupling window, preCICE compares the interface data from successive
+iterations. A relative residual is roughly a measure of how much the value
+changed compared with its overall scale:
+
+```text
+relative residual ≈ size of (q_current - q_previous) / scale of q
+```
+
+Here `q` can be force or displacement and `current` / `previous` refer to
+successive coupling iterations. The configured threshold is `0.005`,
+approximately
+0.5% relative change according to the preCICE residual definition.
+
+This threshold means “the coupled values stopped changing much between
+iterations.” It does **not** mean:
+
+- the physical solution is within 0.5% of reality;
+- the mesh is sufficiently fine;
+- the time step is sufficiently small;
+- the model has been experimentally validated.
+
+The case uses IQN-ILS acceleration. Without acceleration, a simple iteration
+could update a guess by a small fixed fraction each time. IQN-ILS uses recent
+iteration history to estimate a better next guess, somewhat like using the
+recent direction and size of corrections to avoid inching toward the answer.
+It helps the coupling iteration converge; it does not change the fluid or
+solid physics.
+
+Important settings in this case:
+
+- time-window size: 0.01 s;
+- maximum time: 5 s;
+- maximum coupling iterations per window: 50;
+- force relative convergence limit: `0.005`;
+- displacement relative convergence limit: `0.005`;
+- IQN-ILS initial relaxation: 0.5;
+- stored/reused time windows: 15.
+
+## 11. Added mass: why coupling can be difficult
+
+When a structure accelerates in a fluid, it must accelerate some surrounding
+fluid too. That moving fluid behaves as extra inertia attached to the
+structure. This is called **added mass**.
+
+Analogy: it is easier to swing your arm through air than through water. The
+water is set in motion with your arm and resists acceleration.
+
+If fluid inertia is strong relative to structural inertia, an explicit
+partitioned method may be unstable because each solver reacts to a load based
+on an outdated motion. Implicit iterations and acceleration methods help the
+two solvers reach a mutually compatible force and displacement.
+
+The benchmark uses a much denser solid than fluid (3000 versus 1 kg/m³), but
+the effective added-mass behavior also depends on geometry, motion direction,
+and how much fluid moves with the flap. Density comparison alone is not a
+complete stability analysis.
+
+## 12. How the fluid mesh moves
+
+OpenFOAM must deform its computational mesh when the flap moves. The mesh
+motion field is not a physical material; it is a way of moving the numerical
+cells so that they continue to fit around the moving boundary.
+
+The case uses a Laplacian mesh-motion equation, conceptually similar to
+stretching a net:
+
+```text
+∇ · (gamma × ∇d_m) = 0
+```
+
+Here `d_m` is the mesh displacement and `gamma` controls how motion
+spreads through the mesh. The flap boundary motion is imposed, and the
+surrounding mesh deforms smoothly to accommodate it.
+
+The configured inverse-distance diffusivity makes the mesh more resistant to
+deformation far from the flap and allows more deformation close to the moving
+patch. The mesh can still become poor if the flap moves too far for the mesh
+resolution; mesh quality needs to be monitored.
+
+The mesh-motion equation is not the structural elasticity equation. CalculiX
+solves the flap's physical deformation; OpenFOAM's mesh-motion solver only
+moves fluid cells.
+
+## 13. Time step and time window
+
+The configured step is `delta_t = 0.01 s`. The simulation runs to 5 s, which
+gives 500 nominal time advances:
+
+```text
+number of advances = total time / time step
+                   = 5 s / 0.01 s
+                   = 500
+```
+
+The **time step** is the interval a solver advances. The **coupling time
+window** is the interval over which participants exchange data and iterate.
+This tutorial uses the same value, 0.01 s, for both.
+
+OpenFOAM writes fields every 0.1 s, so not every internal time step is saved
+as a complete fluid field. preCICE's flap-tip watchpoint records 501 values
+from `t = 0` through `t = 5 s`, including the initial value.
+
+A smaller time step can better resolve fast motion but costs more. A larger
+time step is cheaper but can miss rapid changes or destabilize the coupling.
+The present run has not been compared against a time-step-refined run, so
+time-step independence is not established.
+
+## 14. What the benchmark assumes
+
+The supplied case makes simplifications so the coupling can be learned:
+
+- two-dimensional fluid flow represented by a one-cell-thick 3-D mesh;
+- incompressible Newtonian fluid;
+- constant density and viscosity;
+- simple channel and flap geometry;
+- homogeneous isotropic linear elastic material;
+- geometrically linear structural mechanics;
+- fixed flap base;
+- no measured experimental reference;
+- no separately characterized damping;
+- no real free surface, waves, cavitation, or ship-scale geometry.
+
+These are benchmark assumptions, not universal facts about fluids or
+structures.
+
+## 15. What the simulation result does and does not mean
+
+The coupled run reached 5 s and generated a flap-tip watchpoint and CalculiX
+result file. The measured maximum absolute x-displacement from the watchpoint
+was about 0.1983 m for this run.
+
+That number answers: “What did this particular numerical model calculate
+with these input files and numerical settings?”
+
+It does not by itself answer:
+
+- “What would a real flap or ship do?”
+- “Is the answer independent of mesh and time step?”
+- “Is the answer experimentally accurate?”
+
+To establish numerical confidence, compare finer meshes, smaller time steps,
+coupling residuals, force balance, and repeat runs. To establish physical
+validation, compare against independent measurements for a matching
+experiment.
+
+## 16. Connection to marine structures
+
+The same feedback pattern appears in marine hydroelasticity:
+
+- waves and flow load a flexible ship hull;
+- hull deformation changes the flow and pressure;
+- repeated wave loading can cause springing (vibration near a natural
+  frequency);
+- slamming can cause short impulsive loads and whipping (transient hull
+  vibration).
+
+The perpendicular flap teaches the data exchange and solver coupling needed
+for those problems. It does not include free-surface waves, slamming,
+cavitation, ship-scale turbulence, realistic hull structure, or experimental
+calibration. Treat it as a learning example, not a ship-design prediction.
+
+## 17. Suggested reading order
+
+1. Read sections 1–2 for the physical picture and vocabulary.
+2. Read sections 3–4 to see what each solver computes.
+3. Read sections 5–7 to understand what is exchanged at the interface.
+4. Read sections 8–12 to understand coupling iterations and moving meshes.
+5. Read sections 13–16 to interpret the result and its limitations.
+6. Use [methodology.md](methodology.md) for the actual numerical workflow and
+   [input-reference.md](input-reference.md) to connect theory to each file.
