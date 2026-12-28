@@ -87,3 +87,21 @@ This reads only the actual preCICE watchpoint log:
 cases/reference_perpendicular_flap/solid-calculix/
 precice-Solid-watchpoint-Flap-Tip.log
 ```
+
+## Clean generated files
+
+From the project root, preview cleanup first:
+
+```bash
+./clean.sh --dry-run
+```
+
+Then remove generated OpenFOAM time directories and mesh cache, CalculiX and
+preCICE outputs, the root plot/CSV, and any `Zone.Identifier` sidecars:
+
+```bash
+./clean.sh
+```
+
+The script preserves the input case, initial conditions, documentation, scripts,
+and Git metadata. It does not remove the root directory or case source files.
