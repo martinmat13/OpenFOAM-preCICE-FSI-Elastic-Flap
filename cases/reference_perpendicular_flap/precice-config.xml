@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <precice-configuration>
+  <!-- Log and profiling settings used for participant diagnostics. -->
   <log>
     <sink
       filter="%Severity% > debug and %Rank% = 0"
@@ -9,20 +10,24 @@
 
   <profiling mode="fundamental" synchronize="false" />
 
+  <!-- Force and displacement are 3-component vector values. -->
   <data:vector name="Force" />
   <data:vector name="Displacement" />
 
   <mesh name="Fluid-Mesh" dimensions="2">
+    <!-- The OpenFOAM adapter provides this interface and sends/receives data here. -->
     <use-data name="Force" />
     <use-data name="Displacement" />
   </mesh>
 
   <mesh name="Solid-Mesh" dimensions="2">
+    <!-- The CalculiX adapter provides the structural interface mesh. -->
     <use-data name="Displacement" />
     <use-data name="Force" />
   </mesh>
 
   <participant name="Fluid">
+    <!-- This participant owns Fluid-Mesh and receives solid displacement. -->
     <provide-mesh name="Fluid-Mesh" />
     <receive-mesh name="Solid-Mesh" from="Solid" />
     <write-data name="Force" mesh="Fluid-Mesh" />
@@ -36,6 +41,7 @@
   </participant>
 
   <participant name="Solid">
+    <!-- This participant owns Solid-Mesh and records the flap-tip history. -->
     <provide-mesh name="Solid-Mesh" />
     <write-data name="Displacement" mesh="Solid-Mesh" />
     <read-data name="Force" mesh="Solid-Mesh" />
@@ -44,6 +50,7 @@
 
   <m2n:sockets acceptor="Fluid" connector="Solid" exchange-directory=".." />
 
+  <!-- Parallel implicit coupling advances both solvers until force/displacement converge. -->
   <coupling-scheme:parallel-implicit>
     <time-window-size value="0.01" />
     <max-time value="5" />

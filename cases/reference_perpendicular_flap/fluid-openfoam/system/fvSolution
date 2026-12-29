@@ -6,9 +6,11 @@ FoamFile
     object      fvSolution;
 }
 
+// Linear-solver tolerances and PIMPLE loop settings.
 solvers
 {
 
+    // Pressure is solved before PIMPLE pressure corrections are final.
     p
     {
             

@@ -6,4 +6,5 @@ FoamFile
     object      turbulenceProperties;
 }
 
+// No turbulence model is used for this reference case.
 simulationType laminar;

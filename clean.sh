@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Cleanup utility:
+# removes only generated run outputs and preserves source inputs, documentation,
+# scripts, and Git metadata. --dry-run reports targets without deleting them.
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 FLUID_CASE="$ROOT/cases/reference_perpendicular_flap/fluid-openfoam"
 SOLID_CASE="$ROOT/cases/reference_perpendicular_flap/solid-calculix"

@@ -5,6 +5,7 @@ FoamFile {
     format      ascii;
 }
 
+// Parallel decomposition for a four-process OpenFOAM run.
 numberOfSubdomains 4;
 
 method          simple;

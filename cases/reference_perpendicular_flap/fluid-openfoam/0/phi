@@ -6,6 +6,7 @@ FoamFile
     object      phi;
 }
 
+// Surface volume flux: volume flow per time through each mesh face.
 dimensions      [0 3 -1 0 0 0 0]; // m^3/s
 
 internalField   uniform 0;

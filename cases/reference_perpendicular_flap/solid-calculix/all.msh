@@ -1,3 +1,5 @@
+** Structural mesh for the perpendicular flap.
+** Coordinates are x, y, z in the input units; Nall and Eall are named sets.
 *NODE, NSET=Nall
        1,5.000000000000e-02,0.000000000000e+00,1.000000000000e+00
        2,0.000000000000e+00,0.000000000000e+00,1.000000000000e+00

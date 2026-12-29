@@ -6,6 +6,7 @@ FoamFile
     object      dynamicMeshDict;
 }
 
+// Enable vertex-based moving-mesh support.
 dynamicFvMesh dynamicMotionSolverFvMesh;
 
 motionSolverLibs ("libfvMotionSolvers.so");
@@ -14,5 +15,6 @@ solver      displacementLaplacian;
 // OpenFOAM9 or newer: rename "solver" to "motionSolver"
 
 displacementLaplacianCoeffs {
+    // Motion is strongest near the flap and decays quadratically with distance.
     diffusivity quadratic inverseDistance (flap);
 }

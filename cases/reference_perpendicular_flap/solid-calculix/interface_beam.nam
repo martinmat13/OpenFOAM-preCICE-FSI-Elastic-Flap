@@ -1,4 +1,4 @@
-** Names based on surface
+** Nsurface: coupled nodes that receive fluid force and send displacement.
 *NSET,NSET=Nsurface 
 1, 
 4, 

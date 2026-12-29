@@ -6,6 +6,7 @@ FoamFile
     object      preciceDict;
 }
 
+// OpenFOAM-preCICE adapter identity and shared XML configuration.
 preciceConfig "../precice-config.xml";
 
 participant Fluid;
@@ -16,6 +17,7 @@ interfaces
 {
   Interface1
   {
+    // Surface points and data used in the preCICE FSI exchange.
     mesh              Fluid-Mesh;
     patches           (flap);
     locations         faceCenters;

@@ -1,3 +1,10 @@
+"""
+Small Git/GitHub helper for this repository.
+
+It verifies the repository and branch, adds the origin remote if needed,
+creates a commit from all current changes, and pushes the branch.
+"""
+
 import subprocess
 import sys
 import datetime
@@ -20,7 +27,7 @@ def run_git(args, check=True):
 
 
 def main():
-    # 1. Check whether the current directory is inside a Git repository
+    # Check whether the current folder belongs to a Git repository.
     root = run_git(["rev-parse", "--show-toplevel"], check=False)
 
     if root.returncode != 0:
@@ -30,7 +37,7 @@ def main():
 
     print(f"📁 Repository: {root.stdout.strip()}")
 
-    # 2. Detect the current branch
+    # Verify that a branch is currently checked out.
     branch_result = run_git(
         ["symbolic-ref", "--short", "HEAD"],
         check=False
@@ -43,7 +50,7 @@ def main():
     branch = branch_result.stdout.strip()
     print(f"🌿 Branch: {branch}")
 
-    # 3. Check whether the GitHub remote exists
+    # Create or reuse the GitHub origin remote.
     remote_result = run_git(
         ["remote", "get-url", "origin"],
         check=False
@@ -56,16 +63,15 @@ def main():
         ).strip()
 
         if not repo_url:
-            print("❌ Repository URL cannot be empty.")
+            print("❌ GitHub repository URL cannot be empty.")
             sys.exit(1)
 
-        # Add the remote to this repository
         run_git(["remote", "add", "origin", repo_url])
         print("✅ GitHub repository saved!")
     else:
         print(f"☁️ Remote: {remote_result.stdout.strip()}")
 
-    # 4. Get the commit message
+    # Use command-line arguments as the commit message, or generate a timestamp.
     if len(sys.argv) > 1:
         commit_message = " ".join(sys.argv[1:])
     else:
@@ -74,11 +80,9 @@ def main():
         )
         commit_message = f"Auto-update: {now}"
 
-    # 5. Stage changes
     print("\n🚀 Staging files...")
     run_git(["add", "-A"])
 
-    # 6. Commit changes
     print(f"📝 Commit message: {commit_message}")
 
     commit = run_git(
@@ -95,14 +99,13 @@ def main():
         ):
             print("ℹ️ No new changes to commit.")
         else:
-            print("❌ Commit failed:")
+            print("Commit failed:")
             print(commit.stderr.strip() or commit.stdout.strip())
             sys.exit(commit.returncode)
     else:
         print(commit.stdout.strip() or "✅ Commit successful.")
 
-    # 7. Push the current branch to GitHub
-    print(f"\n☁️ Pushing branch '{branch}' to GitHub...")
+    print(f"\n☁️ Pushing branch '{branch}'...")
 
     push = run_git(
         ["push", "-u", "origin", branch],
@@ -110,7 +113,7 @@ def main():
     )
 
     if push.returncode != 0:
-        print("❌ Push failed:")
+        print("Push failed:")
         print(push.stderr.strip() or push.stdout.strip())
         print("\nCheck your repository URL, authentication, and permissions.")
         sys.exit(push.returncode)

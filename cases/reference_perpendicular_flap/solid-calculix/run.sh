@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -e -u
 
+# Solid participant runner.
+# Normal mode runs the dynamic coupled job directly. The optional modal mode
+# computes frequencies first, because -modal is used in modal-analysis workflows.
 . ../../tools/log.sh
 exec > >(tee --append "$LOGFILE") 2>&1
 

@@ -1,3 +1,6 @@
+# CalculiX-preCICE adapter configuration.
+# The mesh, participant, data names, and preCICE XML path must match the XML
+# and the included solid mesh interface used by CalculiX.
 participants:
 
     Solid:

@@ -6,6 +6,7 @@ FoamFile
     object      pointDisplacement;
 }
 
+// Mesh vertex displacement is received from preCICE for the moving flap.
 dimensions      [0 1 0 0 0 0 0];
 
 internalField   uniform (0 0 0);

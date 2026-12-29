@@ -6,6 +6,8 @@ FoamFile
     object      transportProperties;
 }
 
+// Newtonian fluid material model.
 transportModel  Newtonian;
 
+// Kinematic viscosity nu = 1 m^2/s.
 nu              nu [ 0 2 -1 0 0 0 0 ] 1;

@@ -6,8 +6,10 @@ FoamFile
     object      fvSchemes;
 }
 
+// Spatial and temporal schemes for the incompressible fluid solve.
 ddtSchemes
 {
+    // First-order implicit Euler time integration.
     default         Euler;
 }
 

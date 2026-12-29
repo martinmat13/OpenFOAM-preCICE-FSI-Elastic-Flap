@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
 
+"""
+Plot the flap-tip displacement produced by the solid preCICE watchpoint.
+
+This script only reads a successful coupled-run log. It does not create or
+substitute synthetic FSI results.
+"""
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -11,6 +18,7 @@ watchpoint = Path(
     "precice-Solid-watchpoint-Flap-Tip.log"
 )
 
+# A missing watchpoint means the coupled run did not produce an output.
 if not watchpoint.is_file():
     raise SystemExit(
         "Flap-tip watchpoint not found. Run both coupled participants first."
@@ -24,6 +32,8 @@ for line in watchpoint.read_text(encoding="utf-8").splitlines():
         continue
     fields = line.split()
     try:
+        # preCICE log columns are time, coordinates, and displacement components.
+        # Column index 3 is the x displacement of the watchpoint.
         time.append(float(fields[0]))
         x_displacement.append(float(fields[3]))
     except (ValueError, IndexError):

@@ -1,4 +1,4 @@
-** Names based on fix1
+** Nfix1: nodes on the flap base that are fully fixed in flap.inp.
 *NSET,NSET=Nfix1 
 1, 
 2, 

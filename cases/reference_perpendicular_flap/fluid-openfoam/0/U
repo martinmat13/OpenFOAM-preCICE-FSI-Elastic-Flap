@@ -6,8 +6,10 @@ FoamFile
     object      U;
 }
 
+// Velocity is specified in m/s.
 dimensions      [0 1 -1 0 0 0 0];
 
+// Initial flow moves uniformly toward the flap and right-hand outlet.
 internalField   uniform (10 0 0);
 
 boundaryField

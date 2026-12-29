@@ -6,6 +6,7 @@ FoamFile
     object      blockMeshDict;
 }
 
+// Channel and flap dimensions. The central x gap excludes the solid flap region.
 x0 -3.;
 x1 -0.05;
 x2 0.05;

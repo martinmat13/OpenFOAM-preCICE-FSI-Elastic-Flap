@@ -1,23 +1,40 @@
+** Perpendicular-flap CalculiX dynamic structural model.
+** Includes the mesh and fixed/interface node sets, then defines material,
+** boundary conditions, interface-load placeholders, and requested outputs.
 *INCLUDE, INPUT=all.msh
 *INCLUDE, INPUT=fix1_beam.nam
 *INCLUDE, INPUT=interface_beam.nam
+**
+** Linear elastic solid material.
 *MATERIAL, Name=EL
 *ELASTIC
+** Young's modulus [Pa], Poisson ratio [-]
  4000000, 0.3
 *DENSITY
+** Density [kg/m^3]
  3000
 *SOLID SECTION, Elset=Eall, Material=EL
+**
+** Direct dynamic step. The time increment and final time match preCICE.
 *STEP, INC=1000000
 *DYNAMIC, ALPHA=0.0, DIRECT
+** Initial time increment [s], end time [s]
 1.E-2, 5.0
+**
+** Clamp translations 1 through 3 (x, y, z) on the fixed base node set.
 *BOUNDARY
 Nfix1, 1, 3
+** Constraint in the out-of-plane z direction for the 2-D reduction.
 *BOUNDARY
 Nall, 3
+**
+** Coupled surface nodes receive real loads from preCICE.
 *CLOAD
  Nsurface, 1, 0.0
  Nsurface, 2, 0.0
  Nsurface, 3, 0.0
+**
+** Request nodal displacement and element stress/strain result files.
 *NODE FILE
  U
 *EL FILE

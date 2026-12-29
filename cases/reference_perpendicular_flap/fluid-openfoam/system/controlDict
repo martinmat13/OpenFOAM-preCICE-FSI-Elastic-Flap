@@ -6,6 +6,7 @@ FoamFile
     object      controlDict;
 }
 
+// pimpleFoam solves incompressible transient flow with PIMPLE coupling.
 application     pimpleFoam;
 
 startFrom       startTime;
@@ -16,6 +17,7 @@ stopAt          endTime;
 
 endTime         5;
 
+// Fluid/preCICE coupling advances in 0.01 s windows.
 deltaT          0.01;
 
 writeControl    adjustableRunTime;

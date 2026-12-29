@@ -1,6 +1,10 @@
 #!/usr/bin/env sh
 set -e # Not setting -u as it gets triggered by the OpenFOAM RunFunctions
 
+# Shared OpenFOAM launcher:
+# - creates a small file used by ParaView;
+# - loads the OpenFOAM RunFunctions shell helpers;
+# - runs serially or decomposes and reconstructs for MPI parallel runs.
 # Prepare an (intentionally empty) .foam file for the ParaView OpenFOAM reader
 CASENAME="$(pwd | xargs basename)"
 touch "$CASENAME.foam"

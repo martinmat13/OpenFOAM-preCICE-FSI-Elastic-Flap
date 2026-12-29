@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -e -u
 
+# Shared participant logging helper.
+# It creates a log in the current participant folder and provides close_log
+# for adding wall-clock finish information after the solver run.
 CASENAME="$(pwd | xargs basename)"
 LOGFILE="$CASENAME.log"
 export LOGFILE
