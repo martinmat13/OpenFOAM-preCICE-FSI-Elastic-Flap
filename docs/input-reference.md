@@ -5,6 +5,10 @@ fluid-structure interaction (FSI) case. It is written as a practical guide:
 first see what the file does, then use the detailed sections to change settings
 without confusing one solver for another.
 
+The [computational methodology](methodology.md) contains the complete startup,
+communication, coupling, time-window, sub-iteration, mesh-motion, convergence,
+and output flowcharts.
+
 ## 1. The three parts of the case
 
 The coupled run has three components:

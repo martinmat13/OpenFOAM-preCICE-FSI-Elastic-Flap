@@ -54,6 +54,12 @@ The generated outputs are:
 - [Implementation and input reference](docs/input-reference.md)
 - [Results and interpretation](docs/results.md)
 
+For a complete startup and runtime flowchart, read the [coupling and time-step
+evolution sections](docs/methodology.md#1-participant-partition). They explain
+participant startup, socket communication, mesh mapping, implicit
+sub-iterations, IQN-ILS acceleration, time-window advancement, and output
+generation.
+
 ## Run
 
 Open two terminals in this directory.

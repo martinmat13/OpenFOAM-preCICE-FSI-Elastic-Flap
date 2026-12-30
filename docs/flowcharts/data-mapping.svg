@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">preCICE mesh and data mapping</title>
+  <desc id="desc">Shows force mapped conservatively to the solid mesh and displacement mapped consistently to the fluid mesh.</desc>
+  <defs>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="620" fill="#f8fafc"/>
+  <text x="600" y="44" text-anchor="middle" style="font:bold 28px sans-serif;fill:#0f172a">Two Meshes, Two Mapping Rules</text>
+
+  <rect x="70" y="100" width="350" height="410" rx="24" fill="#dbeafe" stroke="#2563eb" stroke-width="3"/>
+  <text x="245" y="140" text-anchor="middle" style="font:bold 21px sans-serif;fill:#1e3a8a">OpenFOAM Fluid-Mesh</text>
+  <text x="245" y="168" text-anchor="middle" style="font:14px sans-serif;fill:#64748b">Face-center interface points</text>
+
+  <line x1="130" y1="410" x2="360" y2="410" stroke="#2563eb" stroke-width="18" stroke-linecap="round"/>
+  <g fill="#fff" stroke="#1d4ed8" stroke-width="2">
+    <circle cx="130" cy="410" r="7"/><circle cx="188" cy="410" r="7"/><circle cx="245" cy="410" r="7"/>
+    <circle cx="302" cy="410" r="7"/><circle cx="360" cy="410" r="7"/>
+  </g>
+  <text x="245" y="454" text-anchor="middle" style="font:bold 17px sans-serif;fill:#334155">Fluid flap boundary</text>
+
+  <rect x="780" y="100" width="350" height="410" rx="24" fill="#dcfce7" stroke="#16a34a" stroke-width="3"/>
+  <text x="955" y="140" text-anchor="middle" style="font:bold 21px sans-serif;fill:#166534">CalculiX Solid-Mesh</text>
+  <text x="955" y="168" text-anchor="middle" style="font:14px sans-serif;fill:#64748b">Nsurface structural nodes</text>
+
+  <line x1="840" y1="410" x2="1070" y2="410" stroke="#16a34a" stroke-width="18" stroke-linecap="round"/>
+  <g fill="#fff" stroke="#15803d" stroke-width="2">
+    <circle cx="840" cy="410" r="7"/><circle cx="897" cy="410" r="7"/><circle cx="955" cy="410" r="7"/>
+    <circle cx="1013" cy="410" r="7"/><circle cx="1070" cy="410" r="7"/>
+  </g>
+  <text x="955" y="454" text-anchor="middle" style="font:bold 17px sans-serif;fill:#334155">Solid flap surface</text>
+
+  <rect x="430" y="210" width="340" height="86" rx="18" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+  <text x="600" y="244" text-anchor="middle" style="font:bold 18px sans-serif;fill:#1d4ed8">FORCE: Conservative RBF</text>
+  <text x="600" y="270" text-anchor="middle" style="font:14px sans-serif;fill:#475569">Fluid-Mesh → Solid-Mesh • preserves total load</text>
+  <path d="M420 310 C470 310 470 253 430 253" fill="none" stroke="#2563eb" stroke-width="4" marker-end="url(#arrow-blue)"/>
+  <path d="M770 253 C730 253 730 310 780 310" fill="none" stroke="#2563eb" stroke-width="4" marker-end="url(#arrow-blue)"/>
+
+  <rect x="430" y="325" width="340" height="86" rx="18" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="600" y="359" text-anchor="middle" style="font:bold 18px sans-serif;fill:#15803d">DISPLACEMENT: Consistent RBF</text>
+  <text x="600" y="385" text-anchor="middle" style="font:14px sans-serif;fill:#475569">Solid-Mesh → Fluid-Mesh • interpolates motion</text>
+  <path d="M780 423 C730 423 730 368 770 368" fill="none" stroke="#16a34a" stroke-width="4" marker-end="url(#arrow-green)"/>
+  <path d="M430 368 C470 368 470 423 420 423" fill="none" stroke="#16a34a" stroke-width="4" marker-end="url(#arrow-green)"/>
+
+  <rect x="290" y="530" width="620" height="58" rx="16" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
+  <text x="600" y="555" text-anchor="middle" style="font:bold 16px sans-serif;fill:#5b21b6">Compact polynomial C6 • support radius = 1.0</text>
+  <text x="600" y="577" text-anchor="middle" style="font:14px sans-serif;fill:#475569">Both meshes are 2-D coupling meshes with the same interface coordinate system.</text>
+</svg>

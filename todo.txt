@@ -1,0 +1,11 @@
+The core FSI case appears to have its required solver inputs: OpenFOAM fields and dictionaries, CalculiX mesh and input files, preCICE configuration, and scripts to run both participants. The new diagrams and documentation are present too.
+
+The main gaps I see are:
+
+Plotting dependency is missing from the requirements list. scripts/plot-tip.py imports pandas, but README.md lists only Matplotlib and NumPy for Python.
+Environment setup instructions are missing. The README lists required software and versions, but doesn’t explain how to load the OpenFOAM environment or install/check the adapters and Python packages before running.
+No automated test or CI checks are included. There’s no quick way to validate the input/config files or scripts without launching the full coupled simulation.
+Provenance and licensing are unclear. The README calls this an official tutorial case, but the project has no license file or link/citation for the original tutorial and its inputs.
+The reported run results aren’t archived with the source. docs/results.md reports measurements from a completed run, but the watchpoint log and generated plots/solver outputs aren’t in the tracked files, so those values can’t be independently checked from this checkout.
+The precice-run directory is empty and isn’t tracked; it doesn’t appear necessary for the documented two-terminal workflow.
+
