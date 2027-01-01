@@ -219,6 +219,72 @@ Here solid density multiplies acceleration, and body force per unit
 mass (for example gravity). In words: local structural inertia is balanced
 by internal stress forces and body forces.
 
+### How CalculiX turns the flap into a numerical model
+
+The real flap is a continuous piece of material: it has infinitely many
+locations, and each location could in principle move. A computer cannot solve
+for infinitely many unknowns, so CalculiX divides the flap into small
+volumes called **finite elements**. The element corners are **nodes**. The
+solution finds the motion at the nodes and uses the element equations to
+estimate deformation inside each small volume.
+
+This case uses 1,470 nodes and 244 `C3D8I` elements. `C3D8I` is a
+three-dimensional, eight-node brick element with additional internal
+deformation modes intended to improve bending behavior. The flap is still
+represented by a finite mesh, so a good-looking result does not by itself
+prove that the mesh is fine enough.
+
+Each node has three possible translations: x, y, and z. The base node set is
+fixed in all three directions. The input also fixes z translation at every
+node, so the structural mesh has three-dimensional brick elements but the
+allowed motion is constrained to the x-y plane. This is the model's 2-D
+structural reduction; it is not a thin shell model.
+
+At each element, CalculiX uses the node motions to calculate local strain,
+then uses the elastic material law to calculate stress. It combines all
+element contributions into a system of equations for the whole flap. Shared
+nodes connect neighboring elements, so force and deformation are transferred
+through the mesh rather than computed as unrelated blocks. The fixed base
+removes rigid movement of the whole flap, and the fluid load enters at the
+interface nodes through the adapter.
+
+### Why the solid calculation is dynamic
+
+The input requests a **direct dynamic** step with a nominal increment of
+0.01 s and an end time of 5 s. This means CalculiX solves the flap's
+time-dependent motion, not only the final static shape. At each structural
+time level, the balance includes:
+
+1. the force from the fluid at the coupled surface;
+2. elastic restoring forces from bending and stretching;
+3. inertia, because the flap has mass and accelerates as it moves.
+
+The mass contribution comes from the specified density (3,000 kg/m³) and
+element volumes. Young's modulus (4,000,000 Pa) and Poisson ratio (0.3)
+determine the linear elastic response. There is no separate measured damping
+model in this input. The keyword `DIRECT` selects the direct dynamic
+procedure rather than a modal-superposition model; `ALPHA=0.0` is the
+configured integration parameter. In particular, do not interpret this
+setting as proof that the benchmark includes experimentally calibrated
+damping.
+
+Within one 0.01 s preCICE window, CalculiX may be called repeatedly with
+updated force guesses. Each call computes a structural response for that
+window. These repeated calls are **coupling iterations**, not extra physical
+time steps. After preCICE accepts the force/displacement exchange, both
+participants proceed to the next physical time.
+
+There are two different convergence questions:
+
+- CalculiX's `.cvg` file reports convergence of the structural solve inside
+  its increments.
+- preCICE's convergence log reports whether force and displacement from the
+  fluid and solid participants agree sufficiently between coupling iterations.
+
+A converged structural increment does not automatically mean the coupled FSI
+window has converged, and neither convergence test establishes that the
+physical answer is accurate.
+
 The benchmark uses:
 
 - Solid density is 3000 kg/m³.

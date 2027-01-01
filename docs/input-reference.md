@@ -66,8 +66,9 @@ cases/reference_perpendicular_flap/
 
 Generated files are not source inputs. Examples include OpenFOAM time folders,
 CalculiX `.frd`, `.dat`, `.sta`, and `.cvg` files, preCICE logs, and the plot
-outputs at the project root. Use `./clean.sh --dry-run` to inspect cleanup,
-then `./clean.sh` to remove them.
+outputs at the project root. Their contents and purpose are described in the
+[solver output guide](results.md#files-created-by-a-solver-run). Use
+`./clean.sh --dry-run` to inspect cleanup, then `./clean.sh` to remove them.
 
 ## 3. preCICE configuration
 
@@ -537,8 +538,11 @@ It:
 4. writes `flap-tip-displacement.csv`;
 5. writes `flap-tip-displacement.png`.
 
-It stops with an error if no successful watchpoint exists. It never invents or
-restores missing FSI results.
+With no arguments, it reads the run's watchpoint from the solid case and writes
+the CSV/plot in the project root. Pass a watchpoint path and
+`--output-directory` to process archived results without copying them into the
+case directory. It stops with an error if no successful watchpoint exists. It
+never invents or restores missing FSI results.
 
 ### `clean.sh`
 

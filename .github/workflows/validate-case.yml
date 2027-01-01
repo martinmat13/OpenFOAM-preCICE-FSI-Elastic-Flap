@@ -1,0 +1,25 @@
+name: Validate case inputs
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Validate case files and preCICE configuration
+        run: python scripts/validate-case.py
+      - name: Check Python script syntax
+        run: python -m py_compile scripts/plot-tip.py scripts/validate-case.py
+      - name: Check shell script syntax
+        run: |
+          bash -n clean.sh scripts/run-fluid.sh scripts/run-solid.sh \
+            cases/reference_perpendicular_flap/fluid-openfoam/run.sh \
+            cases/reference_perpendicular_flap/solid-calculix/run.sh \
+            cases/reference_perpendicular_flap/tools/log.sh \
+            cases/reference_perpendicular_flap/tools/run-openfoam.sh
